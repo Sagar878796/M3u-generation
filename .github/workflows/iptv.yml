@@ -1,5 +1,5 @@
 
-name: Generate IPTV M3U
+name: Starhub IPTV M3U Generator
 
 on:
   workflow_dispatch:
@@ -18,12 +18,15 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Generate M3U
-        env:
-          PROVIDER_URL: ${{http://starhub.pro:80/}}
-          IPTV_USERNAME: ${{Mi8251810132  }}
-          IPTV_PASSWORD: ${{ 1Y891023160 }}
         run: |
-          curl -fLsS -G "$PROVIDER_URL/get.php" \
+          set -e
+
+          IPTV_URL="http://starhub.pro:80"
+          IPTV_USERNAME="Mi8251810132"
+          IPTV_PASSWORD="1Y891023160"
+
+          curl -fLsS --retry 2 --max-time 300 \
+            -G "$IPTV_URL/get.php" \
             --data-urlencode "username=$IPTV_USERNAME" \
             --data-urlencode "password=$IPTV_PASSWORD" \
             --data-urlencode "type=m3u_plus" \
@@ -32,10 +35,17 @@ jobs:
 
           grep -q '#EXTM3U' playlist.m3u
 
-      - name: Commit M3U
+          echo "M3U generated successfully"
+          echo "Total channels: $(grep -c '#EXTINF' playlist.m3u || true)"
+
+      - name: Upload Playlist
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add playlist.m3u
-          git diff --cached --quiet || git commit -m "Update IPTV M3U"
-          git push
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Update IPTV Playlist"
+            git push
+          fi
